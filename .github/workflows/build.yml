@@ -26,6 +26,9 @@ jobs:
           sed -i "s/^android.api =.*/android.api = 33/" buildozer.spec
           sed -i "s/^android.minapi =.*/android.minapi = 21/" buildozer.spec
           sed -i "s/^android.ndk =.*/android.ndk = 25b/" buildozer.spec
+          sed -i "s/^#android.build_tools_version =.*/android.build_tools_version = 33.0.2/" buildozer.spec
+          sed -i "s/^android.build_tools_version =.*/android.build_tools_version = 33.0.2/" buildozer.spec
+          grep -q "^android.build_tools_version" buildozer.spec || echo "android.build_tools_version = 33.0.2" >> buildozer.spec
           sed -i "s/^android.accept_sdk_license =.*/android.accept_sdk_license = True/" buildozer.spec
           yes | buildozer -v android debug
       - name: Upload APK
