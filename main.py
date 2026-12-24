@@ -10,6 +10,7 @@ from io import BytesIO
 from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp
+from kivy.clock import Clock
 import urllib.request
 import urllib.parse
 import json
@@ -51,11 +52,50 @@ class ClueoApp(App):
         self.b3.bind(on_press=self.go_noti)
         bottom.add_widget(self.b3)
         main.add_widget(bottom)
+        try:
+            from android import activity
+            activity.bind(on_activity_result=self.on_voice_result)
+        except:
+            pass
         return main
+
+    def voice_click(self, instance):
+        try:
+            from jnius import autoclass
+            Intent = autoclass('android.content.Intent')
+            RecognizerIntent = autoclass('android.speech.RecognizerIntent')
+            PythonActivity = autoclass('org.kivy.android.PythonActivity')
+            intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, 'hi-IN')
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, 'Bolo bhai...')
+            PythonActivity.mActivity.startActivityForResult(intent, 1001)
+        except Exception as e:
+            self.result.text = "Mic nahi khula: " + str(e)
+            self.last_result = self.result.text
+
+    def on_voice_result(self, request_code, result_code, intent):
+        if request_code != 1001:
+            return
+        try:
+            from jnius import autoclass
+            RecognizerIntent = autoclass('android.speech.RecognizerIntent')
+            results = intent.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            if results and results.size() > 0:
+                spoken = str(results.get(0))
+                Clock.schedule_once(lambda dt: self.voice_search(spoken), 0.2)
+        except:
+            pass
+
+    def voice_search(self, spoken):
+        self.show_home()
+        self.search_box.text = spoken
+        self.last_search = spoken
+        self.do_search(None)
 
     def show_home(self):
         self.content.clear_widgets()
-        box = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(58), padding=[dp(20), dp(2), dp(20), dp(2)])
+        box = BoxLayout(orientation='horizontal', size_hint=(1, None), height=dp(58), padding=[dp(20), dp(2), dp(10), dp(2)])
         with box.canvas.before:
             Color(0.94, 0.94, 0.94, 1)
             bg = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(30), dp(30), dp(30), dp(30)])
@@ -66,6 +106,9 @@ class ClueoApp(App):
         self.search_box = TextInput(text=self.last_search, hint_text='Search...', font_size=dp(20), multiline=False, background_color=(0, 0, 0, 0), background_normal='', background_active='', foreground_color=(0, 0, 0, 1), hint_text_color=(0.45, 0.45, 0.45, 1))
         self.search_box.bind(on_text_validate=self.do_search)
         box.add_widget(self.search_box)
+        mic = Button(text='Mic', font_size=dp(16), bold=True, size_hint=(None, 1), width=dp(60), background_color=(0.25, 0.5, 1, 1), color=(1, 1, 1, 1))
+        mic.bind(on_press=self.voice_click)
+        box.add_widget(mic)
         self.content.add_widget(box)
         self.result_box = BoxLayout(orientation='vertical', spacing=dp(10), size_hint_y=None, height=dp(500))
         self.img1 = Image(size_hint=(1, None), height=dp(0), opacity=0, allow_stretch=True, keep_ratio=True)
@@ -92,7 +135,7 @@ class ClueoApp(App):
         self.content.add_widget(Label(text='Notifications', font_size=dp(22), bold=True, color=(0, 0, 0, 1), size_hint=(1, None), height=dp(40), halign='left'))
         lst = BoxLayout(orientation='vertical', spacing=dp(12), size_hint_y=None, height=dp(400), padding=dp(5))
         lst.add_widget(Label(text='Welcome to Clueo! Free Engine ban raha hai!', font_size=dp(16), color=(0, 0, 0, 1), halign='left', size_hint_y=None, height=dp(60), text_size=(Window.width - dp(60), None)))
-        lst.add_widget(Label(text='Bing Results On! Ab Bing se bhi aayega.', font_size=dp(16), color=(0, 0, 0, 1), halign='left', size_hint_y=None, height=dp(60), text_size=(Window.width - dp(60), None)))
+        lst.add_widget(Label(text='Mic aa gaya! Ab bol ke search karo.', font_size=dp(16), color=(0, 0, 0, 1), halign='left', size_hint_y=None, height=dp(60), text_size=(Window.width - dp(60), None)))
         sc = ScrollView(size_hint=(1, 1))
         sc.add_widget(lst)
         self.content.add_widget(sc)
