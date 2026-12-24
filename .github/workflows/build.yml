@@ -7,42 +7,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Install tools
+          python-version: '3.11'
+      - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev build-essential
-          pip install --upgrade pip
-          pip install buildozer==1.5.0 cython==0.29.36
-      - name: Fix spec
+          sudo apt install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          pip install --upgrade Cython==0.29.33 buildozer
+      - name: Build with Buildozer
         run: |
-          python3 - << 'PY'
-          import re
-          s = open('buildozer.spec').read()
-          def setv(k, v):
-              global s
-              if re.search(r'(?m)^#?\s*' + re.escape(k) + r'\s*=', s):
-                  s = re.sub(r'(?m)^#?\s*' + re.escape(k) + r'\s*=.*$', k + ' = ' + v, s)
-              else:
-                  s = s.replace('[app]', '[app]\n' + k + ' = ' + v, 1)
-          setv('android.build_tools_version', '33.0.2')
-          setv('android.accept_sdk_license', 'True')
-          setv('android.api', '33')
-          setv('android.minapi', '21')
-          setv('android.ndk', '25b')
-          setv('android.archs', 'arm64-v8a')
-          setv('p4a.branch', 'v2024.01.21')
-          setv('requirements', 'python3,kivy==2.2.1')
-          open('buildozer.spec', 'w').write(s)
-          print('spec fixed')
-          PY
-      - name: Build APK
-        run: yes | buildozer android debug
-      - uses: actions/upload-artifact@v4
+          buildozer init || true
+          sed -i "s/^title =.*/title = Clueo/" buildozer.spec
+          sed -i "s/^package.name =.*/package.name = clueo/" buildozer.spec
+          sed -i "s/^package.domain =.*/package.domain = org.clueo/" buildozer.spec
+          sed -i "s/^requirements =.*/requirements = python3,kivy,requests,plyer,pyjnius,openssl,sqlite3/" buildozer.spec
+          sed -i "s/^#android.permissions =.*/android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS/" buildozer.spec
+          sed -i "s/^android.permissions =.*/android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS/" buildozer.spec
+          grep -q "^android.permissions" buildozer.spec || echo "android.permissions = INTERNET,RECORD_AUDIO,MODIFY_AUDIO_SETTINGS" >> buildozer.spec
+          sed -i "s/^android.api =.*/android.api = 33/" buildozer.spec
+          sed -i "s/^android.minapi =.*/android.minapi = 21/" buildozer.spec
+          sed -i "s/^android.ndk =.*/android.ndk = 25b/" buildozer.spec
+          sed -i "s/^android.accept_sdk_license =.*/android.accept_sdk_license = True/" buildozer.spec
+          yes | buildozer -v android debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: CLUEO-APK
+          name: clueo-apk
           path: bin/*.apk
