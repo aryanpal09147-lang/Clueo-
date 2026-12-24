@@ -5,35 +5,25 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install tools
-        run: |
-          sudo apt update
-          sudo apt install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
-          pip install --upgrade pip
-          pip install buildozer cython==0.29.36
-          sdkmanager "build-tools;33.0.2" "platforms;android-33"
-          mkdir -p ~/.buildozer/android/platform
-          ln -s $ANDROID_HOME ~/.buildozer/android/platform/android-sdk
-      - name: Fix spec
+      - name: Fix build tools version
         run: |
           python3 - << 'PY'
           import re
-          s=open('buildozer.spec').read()
-          s=re.sub(r'(?m)^#?\s*android\.skip_update.*$', 'android.skip_update = True', s)
-          s=re.sub(r'(?m)^#?\s*android\.accept_sdk_license.*$', 'android.accept_sdk_license = True', s)
-          s=re.sub(r'(?m)^#?\s*android\.build_tools_version.*$', 'android.build_tools_version = 33.0.2', s)
-          open('buildozer.spec','w').write(s)
+          s = open('buildozer.spec').read()
+          if re.search(r'(?m)^#?\s*android\.build_tools_version', s):
+              s = re.sub(r'(?m)^#?\s*android\.build_tools_version.*$', 'android.build_tools_version = 34.0.0', s)
+          else:
+              s = s.replace('[app]', '[app]\nandroid.build_tools_version = 34.0.0', 1)
+          if re.search(r'(?m)^#?\s*android\.accept_sdk_license', s):
+              s = re.sub(r'(?m)^#?\s*android\.accept_sdk_license.*$', 'android.accept_sdk_license = True', s)
+          open('buildozer.spec', 'w').write(s)
+          print('spec fixed')
           PY
-      - name: Build APK
-        run: yes | buildozer android debug
+      - name: Build with Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        with:
+          command: buildozer android debug
+          buildozer_version: stable
       - uses: actions/upload-artifact@v4
         with:
           name: CLUEO-APK
