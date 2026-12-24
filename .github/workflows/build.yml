@@ -34,6 +34,9 @@ jobs:
           setv('android.api', '33')
           setv('android.minapi', '21')
           setv('android.ndk', '25b')
+          setv('android.archs', 'arm64-v8a')
+          setv('p4a.branch', 'v2024.01.21')
+          setv('requirements', 'python3,kivy==2.2.1')
           open('buildozer.spec', 'w').write(s)
           print('spec fixed')
           PY
